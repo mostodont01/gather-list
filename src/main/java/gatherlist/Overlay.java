@@ -16,7 +16,7 @@ final class Overlay {
 
 	static void hud(GuiGraphicsExtractor g) {
 		if (Minecraft.getInstance().gui.screen() instanceof AbstractContainerScreen<?>) return;
-		draw(g, true, g.guiWidth() / 2);
+		draw(g, true, g.guiWidth() / 2 - 100);     // beside the hotbar, never over it
 	}
 
 	static void beside(GuiGraphicsExtractor g, int space) { draw(g, false, space - 4); }

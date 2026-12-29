@@ -25,6 +25,10 @@ public final class GatherList {
 	public String file = "";
 	public long fileTime;
 	public Map<String, Integer> need = new LinkedHashMap<>();
+	/** Parts (sub-regions) of the schematic that are left out of the list. Empty: the whole schematic. */
+	public Set<String> partsOff = new LinkedHashSet<>();
+	/** All parts of the schematic. */
+	public Set<String> parts = new LinkedHashSet<>();
 	public Set<String> ignored = new LinkedHashSet<>();
 	/** Marked as gathered by hand, whatever the counts say. */
 	public Set<String> ticked = new LinkedHashSet<>();
@@ -39,6 +43,41 @@ public final class GatherList {
 		need = new LinkedHashMap<>(materials);
 		done = false;
 	}
+
+	public boolean uses(String part) { return !partsOff.contains(part); }
+
+	public void togglePart(String part) {
+		if (!partsOff.remove(part)) partsOff.add(part);
+	}
+
+	public void onlyPart(String part) {
+		partsOff = new LinkedHashSet<>(parts);
+		partsOff.remove(part);
+	}
+
+	/** Added to the title when only some parts are used: " › Storage" or " (2 of 5 parts)". */
+	public String partsLabel() {
+		List<String> on = parts.stream().filter(this::uses).toList();
+		return on.size() == parts.size() ? "" : on.size() == 1 ? " › " + on.getFirst() : " (" + on.size() + " of " + parts.size() + " parts)";
+	}
+
+	/**
+	 * Boxes that are pieces of one part, like "Storage 1", "Storage 2", are one part: "Storage".
+	 * @return part -> its sub-regions, in the order of the schematic
+	 */
+	public static Map<String, List<String>> groupParts(Iterable<String> regions) {
+		Map<String, List<String>> byStem = new LinkedHashMap<>(), out = new LinkedHashMap<>();
+		for (String r : regions) byStem.computeIfAbsent(stem(r), k -> new ArrayList<>()).add(r);
+		Set<String> names = new LinkedHashSet<>();
+		regions.forEach(names::add);
+		byStem.forEach((stem, pieces) -> {
+			if (pieces.size() > 1 && !stem.isEmpty() && (!names.contains(stem) || pieces.contains(stem))) out.put(stem, pieces);
+			else for (String r : pieces) out.put(r, List.of(r));
+		});
+		return out;
+	}
+
+	private static String stem(String region) { return region.replaceAll("\\s*\\d+$", ""); }
 
 	public void toggleIgnored(String item) {
 		if (!ignored.remove(item)) ignored.add(item);

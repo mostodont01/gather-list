@@ -23,7 +23,7 @@ final class Overlay {
 
 	private static List<Line> lines(GatherList l) {
 		List<Line> out = new ArrayList<>();
-		String name = Schematics.name(l.file);
+		String name = Schematics.title(l);
 		if (l.done) { out.add(new Line(null, "✔ " + name + ": everything gathered", 0xFF55FF55)); return out; }
 		List<GatherList.Row> missing = GatherListMod.rows.stream().filter(r -> r.missing() > 0).toList();
 		out.add(new Line(null, name + ": " + missing.size() + " missing", 0xFFFFAA00));

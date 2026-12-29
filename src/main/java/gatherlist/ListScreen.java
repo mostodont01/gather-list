@@ -11,10 +11,10 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
-/** The menu: either the item list of the selected schematic, or all schematics to pick from. */
+/** The menu: the item list of the selected schematic, all schematics to pick from, or the parts of the selected one. */
 public final class ListScreen extends Screen {
 	private static final int ROW = 18, TOP = 52, BOTTOM = 22;
-	private boolean picking;
+	private boolean picking, parts;
 	private List<String> files = List.of();
 	private EditBox search;
 	private String query = "", error = "";
@@ -35,18 +35,24 @@ public final class ListScreen extends Screen {
 			search.setValue(query);
 			search.setResponder(s -> { query = s; scroll = 0; });
 			addRenderableWidget(search);
+		} else if (parts) {
+			addRenderableWidget(Button.builder(Component.literal("Back to the list"), b -> show(false)).bounds(x + 2 * w + 8, 24, w, 20).build());
 		} else {
 			if (l != null && !Schematics.refresh(l)) error = "The schematic file is gone, this is the saved list";
 			GatherListMod.recount(minecraft);
 			addRenderableWidget(Button.builder(Component.literal("Choose schematic"), b -> show(true)).bounds(x + 2 * w + 8, 24, w, 20).build());
 			if (l != null && l.done) addRenderableWidget(Button.builder(Component.literal("Check again"), b -> { l.done = false; GatherListMod.changed(); refresh(); }).bounds(right() - 80, 4, 80, 16).build());
+			if (l != null && l.parts.size() > 1) {
+				long on = l.parts.stream().filter(l::uses).count();
+				addRenderableWidget(Button.builder(Component.literal(on == l.parts.size() ? "Parts: all" : "Parts: " + on + " of " + l.parts.size()), b -> { show(false); parts = true; rebuildWidgets(); }).bounds(right() - (l.done ? 164 : 80), 4, 80, 16).build());
+			}
 		}
 	}
 
 	private int left() { return Math.max(8, width / 2 - 190); }
 	private int right() { return width - left(); }
 
-	private void show(boolean pick) { picking = pick; scroll = 0; error = ""; rebuildWidgets(); }
+	private void show(boolean pick) { picking = pick; parts = false; scroll = 0; error = ""; rebuildWidgets(); }
 
 	private void refresh() { GatherListMod.recount(minecraft); rebuildWidgets(); }
 
@@ -55,7 +61,22 @@ public final class ListScreen extends Screen {
 		return files.stream().filter(f -> f.toLowerCase(Locale.ROOT).contains(q)).toList();
 	}
 
-	private int count() { return picking ? shown().size() : GatherListMod.rows.size(); }
+	private int count() { return picking ? shown().size() : parts ? GatherListMod.list().parts.size() : GatherListMod.rows.size(); }
+
+	/** Another choice of parts: read the materials again. The last part stays on, an empty list is of no use. */
+	private void choosePart(String part, boolean only) {
+		GatherList l = GatherListMod.list();
+		var before = new java.util.LinkedHashSet<>(l.partsOff);
+		long time = l.fileTime;
+		if (only) l.onlyPart(part); else l.togglePart(part);
+		l.fileTime = 0;
+		error = "";
+		if (l.partsOff.containsAll(l.parts)) error = "At least one part has to stay on";
+		else if (!Schematics.refresh(l)) error = "The schematic file is gone, so the parts cannot be changed";
+		if (!error.isEmpty()) { l.partsOff = before; l.fileTime = time; return; }
+		GatherListMod.changed();
+		GatherListMod.recount(minecraft);
+	}
 
 	/** Row under the mouse, or -1. */
 	private int rowAt(double x, double y) {
@@ -78,6 +99,11 @@ public final class ListScreen extends Screen {
 		if (picking) {
 			if (!e.isLeftMouse()) return false;
 			pick(shown().get(i));
+			return true;
+		}
+		if (parts) {
+			if (!e.isLeftMouse() && !e.isRightMouse()) return false;
+			choosePart(List.copyOf(GatherListMod.list().parts).get(i), e.isRightMouse());
 			return true;
 		}
 		GatherList l = GatherListMod.list();
@@ -116,27 +142,33 @@ public final class ListScreen extends Screen {
 	@Override public void extractRenderState(GuiGraphicsExtractor g) {
 		super.extractRenderState(g);
 		GatherList l = GatherListMod.list();
-		String title = picking ? "Choose a schematic" : l == null ? "No schematic chosen" : Schematics.name(l.file) + "  " + progress(GatherListMod.rows) + (l.done ? "  §a✔ all gathered, no longer checking" : "");
+		String title = picking ? "Choose a schematic" : l == null ? "No schematic chosen" : parts ? "Parts of " + Schematics.name(l.file) : Schematics.title(l) + "  " + progress(GatherListMod.rows) + (l.done ? "  §a✔ all gathered" : "");
 		g.text(font, title, left(), 9, 0xFFFFFFFF);
 		g.enableScissor(left(), TOP, right(), height - BOTTOM);
-		List<String> names = picking ? shown() : List.of();
+		List<String> names = picking ? shown() : parts ? List.copyOf(l.parts) : List.of();
 		int hover = rowAt(mouseX, mouseY);
 		for (int i = Math.max(0, scroll / ROW); i < count(); i++) {
 			int y = TOP + i * ROW - scroll;
 			if (y > height - BOTTOM) break;
 			g.fill(left(), y, right(), y + ROW - 1, i == hover ? 0x60FFFFFF : 0x60000000);
-			if (picking) schematic(g, names.get(i), y); else item(g, GatherListMod.rows.get(i), y);
+			if (picking) schematic(g, names.get(i), y); else if (parts) part(g, l, names.get(i), y); else item(g, GatherListMod.rows.get(i), y);
 		}
 		g.disableScissor();
-		String help = !error.isEmpty() ? "§c" + error : picking ? "Click a schematic to make its list" : "Left click: ignore    Right click: tick off by hand";
+		String help = !error.isEmpty() ? "§c" + error : picking ? "Click a schematic to make its list" : parts ? "Left click: on/off    Right click: only this part" : "Left click: ignore    Right click: tick off by hand";
 		g.text(font, help, left(), height - 14, 0xFFAAAAAA);
 	}
 
 	private void schematic(GuiGraphicsExtractor g, String file, int y) {
 		GatherList l = GatherListMod.store.data.lists.get(file);
 		boolean selected = file.equals(GatherListMod.store.data.selected);
-		g.text(font, file.replace(".litematic", ""), left() + 5, y + 5, selected ? 0xFFFFAA00 : 0xFFFFFFFF);
+		g.text(font, file.replace(".litematic", "") + (l == null ? "" : "§7" + l.partsLabel()), left() + 5, y + 5, selected ? 0xFFFFAA00 : 0xFFFFFFFF);
 		if (l != null) rightText(g, l.done ? "§a✔ gathered" : progress(l.rows(GatherListMod.inventory, GatherListMod.settings.count)), y, 0xFFAAAAAA);
+	}
+
+	private void part(GuiGraphicsExtractor g, GatherList l, String part, int y) {
+		boolean on = l.uses(part);
+		g.text(font, part, left() + 5, y + 5, on ? 0xFFFFFFFF : 0xFF777777);
+		rightText(g, on ? "§a✔ in the list" : "left out", y, 0xFF777777);
 	}
 
 	private void item(GuiGraphicsExtractor g, GatherList.Row r, int y) {

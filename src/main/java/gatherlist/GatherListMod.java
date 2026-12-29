@@ -73,7 +73,7 @@ public final class GatherListMod implements ClientModInitializer {
 		if (l == null || mc.player == null) { rows = List.of(); return; }
 		inventory = Items.inventory(mc.player.getInventory());
 		if (l.check(inventory, settings.count)) {
-			mc.player.sendSystemMessage(Component.literal("§a✔ Everything for " + Schematics.name(l.file) + " is gathered."));
+			mc.player.sendSystemMessage(Component.literal("§a✔ Everything for " + Schematics.title(l) + " is gathered."));
 			changed();
 		}
 		rows = l.rows(inventory, settings.count);

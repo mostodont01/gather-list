@@ -36,6 +36,15 @@ public final class PlayThrough implements FabricClientGameTest {
 		c.waitTick();
 	}
 
+	/** Clicks row i of the open menu. */
+	private static void clickRow(ClientGameTestContext c, int i, int button) {
+		double[] at = c.computeOnClient(mc -> { double s = mc.getWindow().getGuiScale(); return new double[] {mc.getWindow().getGuiScaledWidth() / 2.0 * s, (52 + i * 18 + 8) * s}; });
+		c.getInput().setCursorPos(at[0], at[1]);
+		c.waitTick();
+		c.getInput().pressMouse(button);
+		c.waitTicks(2);
+	}
+
 	private static void openChest(ClientGameTestContext c, TestSingleplayerContext w) {
 		w.getServer().runCommand("tp @a 0.5 100 0.5 0 40");
 		c.waitTicks(10);
@@ -75,8 +84,30 @@ public final class PlayThrough implements FabricClientGameTest {
 				c.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 				c.waitTicks(3);
 				check(c.computeOnClient(mc -> GatherListMod.list() != null), "the click chose the schematic");
-				check(row(c, STONE).need() == 72 && row(c, TILES).need() == 159 && row(c, RAIL).need() == 21, "materials from Litematica");
+				check(row(c, STONE).need() == 77 && row(c, TILES).need() == 159 && row(c, RAIL).need() == 21, "materials from Litematica");
 				System.out.println("GATHER materials " + c.computeOnClient(mc -> GatherListMod.list().need));
+
+				// only a part of the schematic: Machine, or Storage (two pieces)
+				check(c.computeOnClient(mc -> java.util.List.copyOf(GatherListMod.list().parts)).size() == 2, "two parts, the pieces are merged");
+				c.clickScreenButton("Parts: all");
+				c.waitTicks(3);
+				int storage = c.computeOnClient(mc -> java.util.List.copyOf(GatherListMod.list().parts).indexOf("Storage"));
+				clickRow(c, storage, InputConstants.MOUSE_BUTTON_RIGHT);
+				c.takeScreenshot("1b-parts");
+				check(c.computeOnClient(mc -> GatherListMod.list().need).equals(Map.of("minecraft:chest", 3, STONE, 5)), "only the storage: " + c.computeOnClient(mc -> GatherListMod.list().need));
+				clickRow(c, storage, InputConstants.MOUSE_BUTTON_LEFT);
+				check(c.computeOnClient(mc -> GatherListMod.list().need).size() == 2, "the last part cannot be switched off");
+				c.clickScreenButton("Back to the list");
+				c.waitTicks(3);
+				c.takeScreenshot("1c-only-storage");
+				c.clickScreenButton("Parts: 1 of 2");
+				c.waitTicks(3);
+				clickRow(c, 1 - storage, InputConstants.MOUSE_BUTTON_LEFT);
+				check(row(c, STONE).need() == 77, "both parts: " + row(c, STONE));
+				clickRow(c, storage, InputConstants.MOUSE_BUTTON_LEFT);      // Machine only, for the rest of the test
+				c.clickScreenButton("Back to the list");
+				c.waitTicks(3);
+				check(row(c, STONE).need() == 72, "only the machine");
 
 				// ignore, tick
 				click(c, "minecraft:oak_log", InputConstants.MOUSE_BUTTON_LEFT);
@@ -127,6 +158,7 @@ public final class PlayThrough implements FabricClientGameTest {
 				check(row(c, STONE).missing() == 20, "saved: " + row(c, STONE));
 				check(row(c, "minecraft:oak_log").state() == GatherList.State.IGNORED, "ignored is saved");
 				check(row(c, "minecraft:piston").state() == GatherList.State.TICKED, "ticked is saved");
+				check(c.computeOnClient(mc -> GatherListMod.list().partsLabel()).equals(" › Machine"), "the chosen part is saved");
 
 				// everything gathered -> done, and it stays done
 				int i = 2;

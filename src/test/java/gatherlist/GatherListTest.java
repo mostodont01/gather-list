@@ -55,6 +55,32 @@ class GatherListTest {
 		assertEquals(Count.CHESTS, Store.loadSettings(f).count);
 	}
 
+	@Test void piecesOfOnePartAreMerged() {
+		assertEquals(Map.of("storage", List.of("storage 1", "storage 2"), "1 dock", List.of("1 dock"), "Main", List.of("Main")), GatherList.groupParts(List.of("storage 1", "Main", "storage 2", "1 dock")));
+		assertEquals(List.of("floor 7"), List.copyOf(GatherList.groupParts(List.of("floor 7")).keySet()));
+		assertEquals(List.of("1", "2"), List.copyOf(GatherList.groupParts(List.of("1", "2")).keySet()));
+	}
+
+	@Test void partsLabel() {
+		GatherList l = list();
+		l.parts.addAll(List.of("Storage", "Farm", "Roof"));
+		assertEquals("", l.partsLabel());
+		l.togglePart("Roof");
+		assertEquals(" (2 of 3 parts)", l.partsLabel());
+		l.onlyPart("Storage");
+		assertEquals(" › Storage", l.partsLabel());
+		l.togglePart("Farm");
+		assertTrue(l.uses("Farm"));
+	}
+
+	@Test void listsFromVersion010StillLoad(@TempDir Path dir) throws Exception {
+		Path f = dir.resolve("w.json");
+		Files.writeString(f, "{\"selected\":\"a\",\"lists\":{\"a\":{\"file\":\"a\",\"fileTime\":5,\"need\":{\"minecraft:stone\":3},\"ignored\":[\"minecraft:stone\"],\"ticked\":[],\"done\":false,\"chests\":{}}}}");
+		GatherList l = Store.load(f).selected();
+		assertTrue(l.ignored.contains(STONE));
+		assertEquals("", l.partsLabel());
+	}
+
 	@Test void ignoredItemsAreNotNeeded() {
 		GatherList l = list();
 		l.toggleIgnored(RAIL);

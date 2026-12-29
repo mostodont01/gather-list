@@ -1,0 +1,26 @@
+name: build
+on: [push, pull_request]
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 25 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew build
+      - uses: actions/upload-artifact@v4
+        with: { name: gather-list, path: build/libs/*.jar }
+  play-through:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 25 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sudo apt-get update -q && sudo apt-get install -yq xvfb libgl1-mesa-dri
+      - run: xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientGameTest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screenshots, path: "build/run/**/screenshots/**" }

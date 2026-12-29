@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "gather_list",
+  "version": "${version}",
+  "name": "Gather List",
+  "description": "Saved material lists for Litematica schematics: an overlay with what is still missing, counting your inventory and marked project chests.",
+  "authors": ["mostodont"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": { "client": ["gatherlist.GatherListMod"] },
+  "depends": { "fabricloader": ">=0.20.0", "minecraft": ">=26.4 <26.5", "fabric-api": "*", "litematica": ">=0.30.2" }
+}

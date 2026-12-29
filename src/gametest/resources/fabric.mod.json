@@ -1,0 +1,2 @@
+{ "schemaVersion": 1, "id": "gather_list_test", "version": "1", "name": "Gather List tests", "environment": "client",
+  "entrypoints": { "fabric-client-gametest": ["gatherlist.PlayThrough"] }, "depends": { "gather_list": "*" } }

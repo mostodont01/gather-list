@@ -1,5 +1,6 @@
 package gatherlist;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import fi.dy.masa.litematica.data.DataManager;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -71,16 +72,16 @@ public final class PlayThrough implements FabricClientGameTest {
 				double mid = c.computeOnClient(mc -> mc.getWindow().getGuiScaledWidth() / 2.0);
 				c.getInput().setCursorPos(mid * k, 60 * k);
 				c.waitTick();
-				c.getInput().pressMouse(0);
+				c.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 				c.waitTicks(3);
 				check(c.computeOnClient(mc -> GatherListMod.list() != null), "the click chose the schematic");
 				check(row(c, STONE).need() == 72 && row(c, TILES).need() == 159 && row(c, RAIL).need() == 21, "materials from Litematica");
 				System.out.println("GATHER materials " + c.computeOnClient(mc -> GatherListMod.list().need));
 
 				// ignore, tick
-				click(c, "minecraft:oak_log", 0);
+				click(c, "minecraft:oak_log", InputConstants.MOUSE_BUTTON_LEFT);
 				check(row(c, "minecraft:oak_log").state() == GatherList.State.IGNORED, "left click ignores");
-				click(c, "minecraft:piston", 1);
+				click(c, "minecraft:piston", InputConstants.MOUSE_BUTTON_RIGHT);
 				check(row(c, "minecraft:piston").state() == GatherList.State.TICKED, "right click ticks");
 				c.waitTicks(3);
 				c.takeScreenshot("2-list");
@@ -107,7 +108,7 @@ public final class PlayThrough implements FabricClientGameTest {
 				c.waitTicks(5);
 				check(row(c, STONE).missing() == 20, "changes while open count");
 				c.takeScreenshot("5-project-chest");
-				c.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+				c.getInput().pressKey(InputConstants.KEY_ESCAPE);
 				c.waitFor(mc -> mc.gui.screen() == null);
 				check(row(c, STONE).missing() == 20, "remembered after closing");
 
@@ -136,7 +137,7 @@ public final class PlayThrough implements FabricClientGameTest {
 				openChest(c, w);
 				c.waitTicks(15);
 				check(c.computeOnClient(mc -> GatherListMod.list().done), "done: " + c.computeOnClient(mc -> GatherListMod.rows));
-				c.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+				c.getInput().pressKey(InputConstants.KEY_ESCAPE);
 				c.waitFor(mc -> mc.gui.screen() == null);
 				s.runCommand("setblock 0 100 2 minecraft:air");
 				s.runCommand("setblock 1 100 2 minecraft:air");
